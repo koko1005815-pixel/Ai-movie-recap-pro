@@ -431,6 +431,5 @@ if st.session_state["mp4_output"]:
 
 st.divider()
 
-st.caption(
-    "AI MOVIE RECAP PRO | Version 3.0"
-)
+st.caption("AI MOVIE RECAP PRO | Version 3.0")
+
