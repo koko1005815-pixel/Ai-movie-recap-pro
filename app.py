@@ -30,25 +30,28 @@ story = st.text_area(
 if st.button("GENERATE MYANMAR RECAP"):
     if not api_key:
         st.error("Gemini API Key မတွေ့ပါ။ Secrets ကိုစစ်ပါ။")
+
     elif not story.strip():
         st.warning("ဇာတ်လမ်းအကြောင်း အနည်းငယ် ရေးထည့်ပါ။")
+
     else:
         try:
             client = genai.Client(api_key=api_key)
 
             prompt = f"""
-            အောက်ပါ ဇာတ်လမ်းအကြောင်းကို အခြေခံပြီး
-            မြန်မာဘာသာဖြင့် သဘာဝကျပြီး စိတ်ဝင်စားဖွယ်
-            Movie Recap ဇာတ်ညွှန်းတစ်ပုဒ် ရေးပေးပါ။
-            မူရင်းဇာတ်ကား၏ စကားပြောခန်းများကို
-            တိုက်ရိုက်ကူးယူခြင်းမပြုပါနှင့်။
+အောက်ပါ ဇာတ်လမ်းအကြောင်းကို အခြေခံပြီး
+မြန်မာဘာသာဖြင့် သဘာဝကျပြီး စိတ်ဝင်စားဖွယ်
+Movie Recap ဇာတ်ညွှန်းတစ်ပုဒ် ရေးပေးပါ။
 
-            ဇာတ်လမ်းအကြောင်း:
-            {story}
-            """
+မူရင်းဇာတ်ကား၏ စကားပြောခန်းများကို
+တိုက်ရိုက်ကူးယူခြင်းမပြုပါနှင့်။
+
+ဇာတ်လမ်းအကြောင်း:
+{story}
+"""
 
             response = client.models.generate_content(
-                model="gemini-3.5-flash lite",
+                model="gemini-3.5-flash-lite",
                 contents=prompt
             )
 
