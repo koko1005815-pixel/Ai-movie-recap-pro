@@ -2,7 +2,10 @@ import streamlit as st
 import tempfile
 import time
 import os
+
 from google import genai
+from gtts import gTTS
+from moviepy import VideoFileClip, AudioFileClip, vfx
 
 st.set_page_config(
     page_title="AI Movie Recap Pro",
@@ -20,14 +23,15 @@ except Exception:
 
 MODEL = "gemini-3.8-flash"
 
+if "recap_script" not in st.session_state:
+    st.session_state["recap_script"] = None
 
-# =================================
-# GEMINI RETRY
-# =================================
+if "mp4_output" not in st.session_state:
+    st.session_state["mp4_output"] = None# GEMINI RETRY
 
 def generate_with_retry(client, model, contents):
 
-    for attempt in range(3):
+    for attempt in range(4):
 
         try:
             return client.models.generate_content(
@@ -39,25 +43,22 @@ def generate_with_retry(client, model, contents):
 
             error = str(e).upper()
 
-            if (
-                "503" in error
-                or "UNAVAILABLE" in error
-                or "429" in error
-                or "RESOURCE_EXHAUSTED" in error
-            ):
+            temporary = any(x in error for x in [
+                "503",
+                "UNAVAILABLE",
+                "429",
+                "RESOURCE_EXHAUSTED",
+                "500",
+                "INTERNAL"
+            ])
 
-                if attempt == 2:
-                    raise
-
-                time.sleep(5 * (attempt + 1))
-
-            else:
+            if not temporary or attempt == 3:
                 raise
 
+            time.sleep(5 * (2 ** attempt))
 
-# =================================
+
 # SETTINGS
-# =================================
 
 st.sidebar.title("⚙️ Settings")
 
@@ -71,14 +72,10 @@ recap_style = st.sidebar.selectbox(
     ]
 )
 
-st.sidebar.info(
-    "Maximum Movie Duration: 30 Minutes"
-)
+st.sidebar.info("Maximum Movie Duration: 30 Minutes")
 
 
-# =================================
 # VIDEO UPLOAD
-# =================================
 
 st.header("📽️ Upload Your Movie")
 
@@ -90,33 +87,27 @@ movie = st.file_uploader(
 if movie:
 
     st.success(f"Selected: {movie.name}")
-
     st.video(movie)
 
     size_mb = movie.size / (1024 * 1024)
 
-    st.write(f"File Size: {size_mb:.1f} MB")
-
-
-# =================================
-# GENERATE RECAP
-# =================================
+    st.write(f"File Size: {size_mb:.1f} MB")# GENERATE RECAP
 
 if st.button(
     "🚀 ANALYZE MOVIE & GENERATE RECAP",
     use_container_width=True
 ):
 
-    if not API_KEY:
+    st.session_state["recap_script"] = None
+    st.session_state["mp4_output"] = None
 
+    if not API_KEY:
         st.error("Gemini API Key မတွေ့ပါ။")
 
     elif not movie:
-
         st.warning("Movie Video Upload လုပ်ပါ။")
 
     elif movie.size > 200 * 1024 * 1024:
-
         st.error("Maximum upload size is 200 MB.")
 
     else:
@@ -127,11 +118,7 @@ if st.button(
 
         try:
 
-            client = genai.Client(
-                api_key=API_KEY
-            )
-
-            # SAVE VIDEO
+            client = genai.Client(api_key=API_KEY)
 
             with tempfile.NamedTemporaryFile(
                 delete=False,
@@ -140,8 +127,6 @@ if st.button(
 
                 temp.write(movie.getbuffer())
                 temp_path = temp.name
-
-            # UPLOAD AND PROCESS
 
             with st.status(
                 "Uploading Movie...",
@@ -186,12 +171,11 @@ if st.button(
                     state="complete"
                 )
 
-            # MOVIE ANALYSIS
-
             analysis_prompt = """
 Analyze this movie carefully.
 
-Write a detailed chronological summary in Burmese.
+Write a detailed chronological summary
+in natural Burmese.
 
 Include:
 1. Main characters
@@ -220,8 +204,6 @@ Do not copy original dialogue.
             with st.expander("View Movie Analysis"):
                 st.write(analysis.text)
 
-            # RECAP SCRIPT
-
             recap_prompt = f"""
 Create an original Myanmar movie recap narration.
 
@@ -237,6 +219,8 @@ Requirements:
 5. Accurate ending.
 6. No copied movie dialogue.
 7. Do not invent unsupported events.
+
+Write a complete narration script.
 
 MOVIE ANALYSIS:
 
@@ -254,20 +238,9 @@ MOVIE ANALYSIS:
             if not recap.text:
                 raise Exception("Recap returned no text.")
 
-            st.success("Recap Generated!")
-
-            st.header("📝 Myanmar Movie Recap")
-
-            st.write(recap.text)
-
-            st.download_button(
-                "📥 Download Recap Script",
-                data=recap.text,
-                file_name="Myanmar_Movie_Recap.txt",
-                mime="text/plain"
-            )
-
             st.session_state["recap_script"] = recap.text
+
+            st.success("Recap Generated!")
 
         except Exception as e:
 
@@ -288,12 +261,176 @@ MOVIE ANALYSIS:
                     pass
 
 
-# =================================
+# RECAP SCRIPT DISPLAY
+
+if st.session_state["recap_script"]:
+
+    st.header("📝 Myanmar Movie Recap")
+
+    st.write(st.session_state["recap_script"])
+
+    st.download_button(
+        "📥 Download Recap Script",
+        data=st.session_state["recap_script"],
+        file_name="Myanmar_Movie_Recap.txt",
+        mime="text/plain"
+)# CREATE MP4 VIDEO
+
+st.divider()
+
+st.header("🎥 CREATE MP4 VIDEO")
+
+if st.button(
+    "🎬 GENERATE MP4 VIDEO",
+    use_container_width=True
+):
+
+    if not movie:
+        st.error("Movie Video ပြန် Upload လုပ်ပါ။")
+
+    elif not st.session_state["recap_script"]:
+        st.warning("အရင်ဆုံး Recap Script ထုတ်ပါ။")
+
+    else:
+
+        input_path = None
+        audio_path = None
+        output_path = None
+
+        source = None
+        voice = None
+        video = None
+        final_video = None
+
+        try:
+
+            with st.spinner(
+                "Creating Myanmar Voice Over..."
+            ):
+
+                with tempfile.NamedTemporaryFile(
+                    delete=False,
+                    suffix=".mp4"
+                ) as f:
+
+                    f.write(movie.getbuffer())
+                    input_path = f.name
+
+                audio_path = tempfile.mktemp(
+                    suffix=".mp3"
+                )
+
+                output_path = tempfile.mktemp(
+                    suffix=".mp4"
+                )
+
+                tts = gTTS(
+                    text=st.session_state["recap_script"],
+                    lang="my",
+                    slow=False
+                )
+
+                tts.save(audio_path)
+
+            st.success("Myanmar Voice Over Created!")
+
+            with st.spinner(
+                "Combining Video and Voice Over..."
+            ):
+
+                source = VideoFileClip(input_path)
+                voice = AudioFileClip(audio_path)
+
+                if source.duration >= voice.duration:
+
+                    video = (
+                        source
+                        .without_audio()
+                        .subclipped(0, voice.duration)
+                    )
+
+                else:
+
+                    video = (
+                        source
+                        .without_audio()
+                        .with_effects([
+                            vfx.Loop(duration=voice.duration)
+                        ])
+                    )
+
+                final_video = (
+                    video
+                    .with_audio(voice)
+                    .with_duration(voice.duration)
+                )
+
+                final_video.write_videofile(
+                    output_path,
+                    codec="libx264",
+                    audio_codec="aac",
+                    preset="ultrafast",
+                    bitrate="2500k",
+                    fps=24,
+                    threads=2,
+                    logger=None
+                )
+
+            with open(output_path, "rb") as f:
+                st.session_state["mp4_output"] = f.read()
+
+            st.success("🎉 MP4 VIDEO CREATED!")
+
+        except Exception as e:
+
+            st.error(f"Video Export Error: {str(e)}")
+
+        finally:
+
+            for clip in [
+                final_video,
+                video,
+                voice,
+                source
+            ]:
+
+                if clip is not None:
+
+                    try:
+                        clip.close()
+                    except Exception:
+                        pass
+
+            for path in [
+                input_path,
+                audio_path,
+                output_path
+            ]:
+
+                if path and os.path.exists(path):
+
+                    try:
+                        os.remove(path)
+                    except Exception:
+                        pass# DOWNLOAD MP4
+
+if st.session_state["mp4_output"]:
+
+    st.video(st.session_state["mp4_output"])
+
+    st.download_button(
+        "📥 DOWNLOAD FINAL MP4 VIDEO",
+        data=st.session_state["mp4_output"],
+        file_name="Myanmar_Movie_Recap.mp4",
+        mime="video/mp4",
+        use_container_width=True
+    )
+
+
 # FOOTER
-# =================================
 
 st.divider()
 
 st.caption(
-    "AI MOVIE RECAP PRO | Version 2.2"
-                        )
+    "AI MOVIE RECAP PRO | Version 3.0"
+)
