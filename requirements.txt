@@ -1,4 +1,3 @@
 streamlit
 google-genai>=2.33.0
-moviepy>=2.1.2
-gTTS
+azure-cognitiveservices-speech
