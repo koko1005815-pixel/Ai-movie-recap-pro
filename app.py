@@ -4,10 +4,6 @@ import time
 import os
 from google import genai
 
-# =================================
-# PAGE CONFIG
-# =================================
-
 st.set_page_config(
     page_title="AI Movie Recap Pro",
     page_icon="🎬",
@@ -17,14 +13,6 @@ st.set_page_config(
 st.title("🎬 AI MOVIE RECAP PRO")
 st.subheader("Automatic Myanmar Movie Recap")
 
-st.write(
-    "Upload Movie → AI Analysis → Myanmar Recap"
-)
-
-# =================================
-# API KEY
-# =================================
-
 try:
     API_KEY = st.secrets["GEMINI_API_KEY"]
 except Exception:
@@ -32,8 +20,9 @@ except Exception:
 
 MODEL = "gemini-3.8-flash"
 
+
 # =================================
-# GEMINI RETRY FUNCTION
+# GEMINI RETRY
 # =================================
 
 def generate_with_retry(client, model, contents):
@@ -41,7 +30,6 @@ def generate_with_retry(client, model, contents):
     for attempt in range(3):
 
         try:
-
             return client.models.generate_content(
                 model=model,
                 contents=contents
@@ -59,30 +47,19 @@ def generate_with_retry(client, model, contents):
             ):
 
                 if attempt == 2:
+                    raise
 
-                    raise Exception(
-                        "Gemini Server အလုပ်များနေပါတယ်။ "
-                        "ခဏစောင့်ပြီး ပြန်စမ်းပါ။"
-                    )
-
-                wait_time = 5 * (attempt + 1)
-
-                time.sleep(wait_time)
+                time.sleep(5 * (attempt + 1))
 
             else:
-
                 raise
+
 
 # =================================
 # SETTINGS
 # =================================
 
 st.sidebar.title("⚙️ Settings")
-
-recap_length = st.sidebar.selectbox(
-    "Recap Video Length",
-    ["10 Minutes"]
-)
 
 recap_style = st.sidebar.selectbox(
     "Recap Style",
@@ -98,8 +75,9 @@ st.sidebar.info(
     "Maximum Movie Duration: 30 Minutes"
 )
 
+
 # =================================
-# MOVIE UPLOAD
+# VIDEO UPLOAD
 # =================================
 
 st.header("📽️ Upload Your Movie")
@@ -119,13 +97,6 @@ if movie:
 
     st.write(f"File Size: {size_mb:.1f} MB")
 
-    if size_mb > 200:
-
-        st.error(
-            "Maximum upload size is 200 MB."
-        )
-
-        movie = None
 
 # =================================
 # GENERATE RECAP
@@ -138,26 +109,27 @@ if st.button(
 
     if not API_KEY:
 
-        st.error(
-            "Gemini API Key မတွေ့ပါ။ Secrets ကိုစစ်ပါ။"
-        )
+        st.error("Gemini API Key မတွေ့ပါ။")
 
     elif not movie:
 
-        st.warning(
-            "Movie Video Upload လုပ်ပါ။"
-        )
+        st.warning("Movie Video Upload လုပ်ပါ။")
+
+    elif movie.size > 200 * 1024 * 1024:
+
+        st.error("Maximum upload size is 200 MB.")
 
     else:
 
-        client = genai.Client(
-            api_key=API_KEY
-        )
-
+        client = None
         temp_path = None
         uploaded_file = None
 
         try:
+
+            client = genai.Client(
+                api_key=API_KEY
+            )
 
             # SAVE VIDEO
 
@@ -167,24 +139,17 @@ if st.button(
             ) as temp:
 
                 temp.write(movie.getbuffer())
-
                 temp_path = temp.name
 
-            # UPLOAD VIDEO
+            # UPLOAD AND PROCESS
 
             with st.status(
-                "Uploading Movie to AI...",
+                "Uploading Movie...",
                 expanded=True
             ) as status:
 
                 uploaded_file = client.files.upload(
                     file=temp_path
-                )
-
-                st.write("Movie uploaded successfully.")
-
-                st.write(
-                    "Waiting for video processing..."
                 )
 
                 start_time = time.time()
@@ -205,13 +170,11 @@ if st.button(
                         break
 
                     if state == "FAILED":
-
                         raise Exception(
-                            "Gemini video processing failed."
+                            "Video processing failed."
                         )
 
                     if time.time() - start_time > 900:
-
                         raise Exception(
                             "Video processing timeout."
                         )
@@ -219,98 +182,68 @@ if st.button(
                     time.sleep(5)
 
                 status.update(
-                    label="Movie processing completed!",
+                    label="Video processing completed!",
                     state="complete"
                 )
 
             # MOVIE ANALYSIS
 
-            st.info(
-                "AI is analyzing the movie..."
-            )
-
             analysis_prompt = """
-You are a professional movie analyst.
-
-Analyze the uploaded movie carefully.
+Analyze this movie carefully.
 
 Write a detailed chronological summary in Burmese.
 
 Include:
-
 1. Main characters
 2. Important events
 3. Story development
 4. Major turning points
 5. Ending
-6. Important scene timestamps when possible
 
-Do not invent events that are not visible
-or supported by the movie.
-
-Do not reproduce original movie dialogue.
-
-Write an original summary.
+Do not invent events.
+Do not copy original dialogue.
 """
+
+            st.info("Analyzing Movie...")
 
             analysis = generate_with_retry(
                 client,
                 MODEL,
-                [
-                    uploaded_file,
-                    analysis_prompt
-                ]
+                [uploaded_file, analysis_prompt]
             )
 
             if not analysis.text:
+                raise Exception("Analysis returned no text.")
 
-                raise Exception(
-                    "Movie analysis returned no text."
-                )
+            st.success("Movie Analysis Completed!")
 
-            st.success(
-                "Movie Analysis Completed!"
-            )
-
-            with st.expander(
-                "View Movie Analysis"
-            ):
-
+            with st.expander("View Movie Analysis"):
                 st.write(analysis.text)
 
-            # GENERATE RECAP
+            # RECAP SCRIPT
 
             recap_prompt = f"""
-You are a professional Myanmar movie recap writer.
+Create an original Myanmar movie recap narration.
 
-Create an original Burmese narration script
-based ONLY on the following movie analysis.
-
-Target narration duration: {recap_length}.
+Target duration: 10 minutes.
 
 Style: {recap_style}
 
 Requirements:
-
-1. Start with a powerful opening hook.
-2. Explain the story chronologically.
-3. Introduce important characters naturally.
-4. Maintain audience interest.
-5. Use natural spoken Burmese.
-6. Include smooth scene transitions.
-7. Explain the ending accurately.
-8. Do not copy original movie dialogue.
-9. Do not invent unsupported story events.
-10. Make the script suitable for voiceover recording.
+1. Powerful opening hook.
+2. Chronological storytelling.
+3. Natural spoken Burmese.
+4. Interesting transitions.
+5. Accurate ending.
+6. No copied movie dialogue.
+7. Do not invent unsupported events.
 
 MOVIE ANALYSIS:
 
 {analysis.text}
 """
 
-            st.info(
-                "Generating Myanmar Recap Script..."
-            )
+            st.info("Generating Myanmar Recap...")
 
             recap = generate_with_retry(
                 client,
@@ -319,13 +252,48 @@ MOVIE ANALYSIS:
             )
 
             if not recap.text:
+                raise Exception("Recap returned no text.")
 
-                raise Exception(
-                    "Recap generation returned no text."
-                )
+            st.success("Recap Generated!")
 
-            # SHOW RESULT
+            st.header("📝 Myanmar Movie Recap")
 
-            st.success(
-                "Myanmar Recap Generated!"
-                )
+            st.write(recap.text)
+
+            st.download_button(
+                "📥 Download Recap Script",
+                data=recap.text,
+                file_name="Myanmar_Movie_Recap.txt",
+                mime="text/plain"
+            )
+
+            st.session_state["recap_script"] = recap.text
+
+        except Exception as e:
+
+            st.error(f"AI Error: {str(e)}")
+
+        finally:
+
+            if temp_path and os.path.exists(temp_path):
+                os.remove(temp_path)
+
+            if client is not None and uploaded_file is not None:
+
+                try:
+                    client.files.delete(
+                        name=uploaded_file.name
+                    )
+                except Exception:
+                    pass
+
+
+# =================================
+# FOOTER
+# =================================
+
+st.divider()
+
+st.caption(
+    "AI MOVIE RECAP PRO | Version 2.2"
+                        )
