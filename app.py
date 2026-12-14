@@ -76,6 +76,9 @@ def get_client():
         api_key=API_KEY
     )
 
+
+
+def generate_recap_script(movie_file):
 # =================================
 # GEMINI RETRY
 # =================================
@@ -96,30 +99,11 @@ def generate_with_retry(client, model, contents):
                 raise
 
             time.sleep(5 * (2 ** attempt))
-    client,
-    model,
-    contents
-):
 
-    for attempt in range(4):
 
-        try:
-
-            return client.models.generate_content(
-                model=model,
-                contents=contents
-            )
-
-        except Exception:
-
-            if attempt == 3:
-                raise
 # =================================
 # MOVIE RECAP SCRIPT GENERATOR
 # =================================
-
-def generate_recap_script(movie_file):
-
     client = get_client()
 
     prompt = """
