@@ -334,4 +334,4 @@ st.divider()
 
 st.caption(
     "AI Movie Recap Pro | Myanmar Narration"
-                    )
+)
