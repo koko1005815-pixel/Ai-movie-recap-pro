@@ -80,7 +80,22 @@ def get_client():
 # GEMINI RETRY
 # =================================
 
-def generate_with_retry(
+def generate_with_retry(client, model, contents):
+
+    for attempt in range(4):
+
+        try:
+            return client.models.generate_content(
+                model=model,
+                contents=contents
+            )
+
+        except Exception:
+
+            if attempt == 3:
+                raise
+
+            time.sleep(5 * (2 ** attempt))
     client,
     model,
     contents
@@ -181,32 +196,17 @@ def generate_myanmar_tts(text):
 # =================================
 # AUDIO TO WAV
 # =================================
-
 def save_audio_wav(audio_data, output_path):
 
-    with wave.open(output_path, "wb") as wav_file:
+    with open(output_path, "wb") as audio_file:
+        audio_file.write(audio_data)
 
-        wav_file.setnchannels(1)
-        wav_file.setsampwidth(2)
-        wav_file.setframerate(24000)
-
-        wav_file.writeframes(audio_data)
 
 
 # =================================
 # SUBTITLE TEXT
 # =================================
 
-def create_subtitle_text(script):
-
-    lines = [
-        line.strip()
-        for line in script.splitlines()
-        if line.strip()
-    ]
-
-    return lines
-            time.sleep(
                 5 * (2 ** attempt)
             )# =================================
 # STREAMLIT APP INTERFACE
@@ -224,7 +224,15 @@ uploaded_file = st.file_uploader(
 
 st.info(
     "Video ကို သင်ပိုင်ဆိုင်ထားသော သို့မဟုတ် "
-    "အသုံးပြုခွင့်ရရှိထားသော အကြောင်းအရာအတွက်သာ အသုံးပြုပါ။"
+    "အသုံးပြုခွင့်ရရှိထားသော အdef create_subtitle_text(script):
+
+    lines = [
+        line.strip()
+        for line in script.splitlines()
+        if line.strip()
+    ]
+
+    return linesကြောင်းအရာအတွက်သာ အသုံးပြုပါ။"
 )
 
 if uploaded_file is not None:
