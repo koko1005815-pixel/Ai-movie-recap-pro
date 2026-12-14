@@ -440,18 +440,22 @@ if st.button(
                     except Exception:
                         pass
 
-            for path in [
-                input_path,
-                audio_path,
-                output_path
-            ]:
+            
+    for path in [
+            input_path,
+            audio_path,
+            output_path
+        ]:
 
-                if path and os.path.exists(path):
+            if path and os.path.exists(path):
 
-                    try:
-                        os.remove(path)
-                    except Exception:
-                        # =================================
+                try:
+                    os.remove(path)
+                except Exception:
+                    pass
+
+
+# =================================
 # GEMINI MYANMAR TTS
 # =================================
 
@@ -464,6 +468,9 @@ if st.session_state.get("recap_script"):
         "🎤 GENERATE MYANMAR TTS VOICE",
         use_container_width=True
     ):
+
+        # TTS generation code goes here
+        pass
 
         try:
             with st.spinner("Gemini အသံထုတ်နေပါတယ်..."):
