@@ -208,4 +208,130 @@ def create_subtitle_text(script):
     return lines
             time.sleep(
                 5 * (2 ** attempt)
+            )# =================================
+# STREAMLIT APP INTERFACE
+# =================================
+
+st.divider()
+
+st.header("🎬 Upload Movie")
+
+uploaded_file = st.file_uploader(
+    "Upload your movie video",
+    type=["mp4", "mov", "mkv"],
+    help="Maximum upload size: 200 MB"
+)
+
+st.info(
+    "Video ကို သင်ပိုင်ဆိုင်ထားသော သို့မဟုတ် "
+    "အသုံးပြုခွင့်ရရှိထားသော အကြောင်းအရာအတွက်သာ အသုံးပြုပါ။"
+)
+
+if uploaded_file is not None:
+
+    st.success(
+        f"Uploaded: {uploaded_file.name}"
+    )
+
+    st.video(uploaded_file)
+
+    st.divider()
+
+    if st.button(
+        "🚀 Generate Myanmar Movie Recap",
+        type="primary",
+        use_container_width=True
+    ):
+
+        if not API_KEY:
+
+            st.error(
+                "Gemini API Key မတွေ့ပါ။"
             )
+
+        elif uploaded_file.size > MAX_UPLOAD_SIZE:
+
+            st.error(
+                "Video file သည် 200 MB ထက်ကျော်နေပါသည်။"
+            )
+
+        else:
+
+            with st.spinner(
+                "Preparing movie..."
+            ):
+
+                input_path = None
+
+                try:
+
+                    suffix = os.path.splitext(
+                        uploaded_file.name
+                    )[1]
+
+                    with tempfile.NamedTemporaryFile(
+                        delete=False,
+                        suffix=suffix
+                    ) as temp_file:
+
+                        temp_file.write(
+                            uploaded_file.getvalue()
+                        )
+
+                        input_path = temp_file.name
+
+                    st.success(
+                        "Video uploaded successfully!"
+                    )
+
+                    st.session_state.recap_script = None
+                    st.session_state.voice_bytes = None
+                    st.session_state.mp4_output = None
+
+                    st.info(
+                        "Video processing အဆင့်ကို "
+                        "အပိုင်း (၄) တွင် ချိတ်ဆက်ပါမည်။"
+                    )
+
+                except Exception as e:
+
+                    st.error(
+                        f"Upload Error: {str(e)}"
+                    )
+
+                finally:
+
+                    if (
+                        input_path
+                        and os.path.exists(input_path)
+                    ):
+
+                        os.remove(input_path)
+
+
+# =================================
+# DISPLAY RECAP SCRIPT
+# =================================
+
+if st.session_state.recap_script:
+
+    st.divider()
+
+    st.subheader("📝 Myanmar Recap Script")
+
+    st.text_area(
+        "Generated Script",
+        value=st.session_state.recap_script,
+        height=300
+    )
+
+
+# =================================
+# FOOTER
+# =================================
+
+st.divider()
+
+st.caption(
+    "AI Movie Recap Pro | Myanmar Narration"
+                    )
