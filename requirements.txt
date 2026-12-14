@@ -4,3 +4,4 @@ azure-cognitiveservices-speech
 gTTS
 moviepy==2.1.2
 imageio-ffmpeg
+Pillow>=11.0.0
