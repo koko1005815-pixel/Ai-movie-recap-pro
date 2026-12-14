@@ -99,7 +99,113 @@ def generate_with_retry(
 
             if attempt == 3:
                 raise
+# =================================
+# MOVIE RECAP SCRIPT GENERATOR
+# =================================
 
+def generate_recap_script(movie_file):
+
+    client = get_client()
+
+    prompt = """
+    Analyze the uploaded movie video.
+
+    Create an original Myanmar movie recap narration
+    based only on the visible story content.
+
+    Requirements:
+    - Use natural Burmese language.
+    - Make the narration engaging and cinematic.
+    - Use clear storytelling.
+    - Avoid inventing scenes or events.
+    - Do not reproduce movie dialogue verbatim.
+    - Summarize rather than reproduce the movie.
+    - Make the narration suitable for YouTube.
+    - Output Burmese narration only.
+    """
+
+    response = client.models.generate_content(
+        model=MODEL,
+        contents=[
+            prompt,
+            movie_file
+        ]
+    )
+
+    if not response.text:
+        raise Exception(
+            "Gemini မှ ဇာတ်ညွှန်း မရရှိပါ။"
+        )
+
+    return response.text.strip()
+
+
+# =================================
+# MYANMAR TTS
+# =================================
+
+def generate_myanmar_tts(text):
+
+    client = get_client()
+
+    response = client.models.generate_content(
+        model=TTS_MODEL,
+        contents=text,
+        config=types.GenerateContentConfig(
+            response_modalities=["AUDIO"],
+            speech_config=types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=
+                    types.PrebuiltVoiceConfig(
+                        voice_name="Kore"
+                    )
+                )
+            )
+        )
+    )
+
+    for part in response.parts:
+
+        if (
+            part.inline_data
+            and part.inline_data.data
+        ):
+
+            return part.inline_data.data
+
+    raise Exception(
+        "Gemini TTS မှ အသံဖိုင် မရရှိပါ။"
+    )
+
+
+# =================================
+# AUDIO TO WAV
+# =================================
+
+def save_audio_wav(audio_data, output_path):
+
+    with wave.open(output_path, "wb") as wav_file:
+
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(24000)
+
+        wav_file.writeframes(audio_data)
+
+
+# =================================
+# SUBTITLE TEXT
+# =================================
+
+def create_subtitle_text(script):
+
+    lines = [
+        line.strip()
+        for line in script.splitlines()
+        if line.strip()
+    ]
+
+    return lines
             time.sleep(
                 5 * (2 ** attempt)
             )
