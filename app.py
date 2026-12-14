@@ -70,7 +70,7 @@ def generate_with_retry(client, model, contents):
                 raise
 
             time.sleep(5 * (2 ** attempt))# GEMINI MYANMAR TTS
-def generate_myanmar_tts(text):def generate_myanmar_tts(text):
+def generate_myanmar_tts(text):
     client = genai.Client(
         api_key=st.secrets["GEMINI_API_KEY"]
     )
