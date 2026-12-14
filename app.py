@@ -6,6 +6,43 @@ import os
 from google import genai
 from gtts import gTTS
 from moviepy import VideoFileClip, AudioFileClip, vfx
+def generate_myanmar_tts(text):
+    client = genai.Client(
+        api_key=st.secrets["GEMINI_API_KEY"]
+    )
+
+    response = client.models.generate_content(
+        model="gemini-3.8-flash-tts",
+        contents=[{
+            "role": "user",
+            "parts": [{
+                "text": text,
+                "speech_metadata": {
+                    "style": (
+                        "Deep, calm, mature male narrator. "
+                        "Cinematic storytelling, clear Burmese "
+                        "pronunciation, steady pace."
+                    )
+                }
+            }]
+        }],
+        config={
+            "response_modalities": ["AUDIO"],
+            "speech_config": {
+                "voice_config": {
+                    "voice": "Kore"
+                }
+            }
+        }
+    )
+
+    audio_data = (
+        response.candidates[0]
+        .content.parts[0]
+        .inline_data.data
+    )
+
+    return audio_data
 
 st.set_page_config(
     page_title="AI Movie Recap Pro",
