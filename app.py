@@ -1,3 +1,5 @@
+import io
+import wave
 import streamlit as st
 import tempfile
 import time
@@ -449,6 +451,58 @@ if st.button(
                     try:
                         os.remove(path)
                     except Exception:
+                        # =================================
+# GEMINI MYANMAR TTS
+# =================================
+
+if st.session_state.get("recap_script"):
+
+    st.divider()
+    st.header("🎙️ Myanmar AI Voice Generator")
+
+    if st.button(
+        "🎤 GENERATE MYANMAR TTS VOICE",
+        use_container_width=True
+    ):
+
+        try:
+            with st.spinner("Gemini အသံထုတ်နေပါတယ်..."):
+
+                audio_data = generate_myanmar_tts(
+                    st.session_state["recap_script"]
+                )
+
+                audio_buffer = io.BytesIO()
+
+                with wave.open(audio_buffer, "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(24000)
+                    wav.writeframes(audio_data)
+
+                st.session_state["tts_output"] = (
+                    audio_buffer.getvalue()
+                )
+
+            st.success("အသံထုတ်ခြင်း အောင်မြင်ပါပြီ!")
+
+        except Exception as e:
+            st.error(f"TTS Error: {str(e)}")
+
+    if st.session_state.get("tts_output"):
+
+        st.audio(
+            st.session_state["tts_output"],
+            format="audio/wav"
+        )
+
+        st.download_button(
+            "📥 DOWNLOAD MYANMAR VOICE",
+            data=st.session_state["tts_output"],
+            file_name="Myanmar_Narration.wav",
+            mime="audio/wav",
+            use_container_width=True
+        )
                         pass# DOWNLOAD MP4
 
 if st.session_state["mp4_output"]:
