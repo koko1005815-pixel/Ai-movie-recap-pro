@@ -74,11 +74,6 @@ def get_client():
 
     return genai.Client(
         api_key=API_KEY
-    )
-
-
-
-def generate_recap_script(movie_file):
 # =================================
 # GEMINI RETRY
 # =================================
@@ -104,7 +99,13 @@ def generate_with_retry(client, model, contents):
 # =================================
 # MOVIE RECAP SCRIPT GENERATOR
 # =================================
+
+def generate_recap_script(movie_file):
+
     client = get_client()
+
+    prompt = """    )
+get_client()
 
     prompt = """
     Analyze the uploaded movie video.
