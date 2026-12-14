@@ -2,7 +2,5 @@ streamlit
 google-genai>=2.33.0
 azure-cognitiveservices-speech
 gTTS
-streamlit
-google-genai
 moviepy==2.1.2
 imageio-ffmpeg
